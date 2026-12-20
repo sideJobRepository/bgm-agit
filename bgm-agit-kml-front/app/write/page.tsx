@@ -50,6 +50,9 @@ const TOURNAMENT_OPTIONS = [
 type DirectionKey = (typeof DIRECTIONS)[number]['key'];
 
 type YakumanRow = {
+  // 수정 화면에서 불러온 기존 역만 행의 DB id. 새로 추가한 행은 null.
+  // 저장 때 이 값을 보내야 서버가 기존 행을 고친다 — 안 보내면 행을 새로 만들고 옛 행을 지워 사진이 떨어진다
+  dbId: number | null;
   search: string;
   userId: number | null;
   // 한 화료에 겹친 역만들(대삼원 + 자일색 등). 첫 칸은 늘 있고, 빈 칸(null)은 저장 때 무시한다
@@ -64,6 +67,8 @@ type YakumanRow = {
 // 삼배만은 종류 마스터 없이 역(yaku) 멀티선택으로 입력받는다.
 // selectedYaku: { 역 key → 개수 }, furo: 후로(鳴き) 여부(멘젠이면 false).
 type SanbaemanRow = {
+  // 기존 삼배만 행의 DB id (YakumanRow.dbId 와 같은 이유)
+  dbId: number | null;
   search: string;
   userId: number | null;
   furo: boolean;
@@ -597,7 +602,7 @@ export default function Write() {
         }
 
         return {
-          ...(detailId && row.originalFileId ? {} : {}),
+          ...(detailId && row.dbId ? { yakumanId: row.dbId } : {}),
           memberId: row.userId,
           yakumanName,
           yakumanCont: memo || `${formatYakumanName(yakumanName)} 역만`,
@@ -625,6 +630,7 @@ export default function Write() {
         const sanbaemanName = buildSanbaemanName(row.furo, row.selectedYaku);
 
         return {
+          ...(detailId && row.dbId ? { sanbaemanId: row.dbId } : {}),
           memberId: row.userId,
           sanbaemanName,
           sanbaemanCont: sbMemo || `${sanbaemanName} 삼배만`,
@@ -881,6 +887,7 @@ export default function Write() {
     // yakuman
     if (detailData.yakumans) {
       const rows: YakumanRow[] = detailData.yakumans.map((y) => ({
+        dbId: y.yakumanId ?? null,
         search: '',
         userId: y.memberId,
         yakumanIds: (() => {
@@ -928,6 +935,7 @@ export default function Write() {
       const rows: SanbaemanRow[] = detailData.sanbaemans.map((s) => {
         const parsed = parseSanbaemanName(s.sanbaemanName ?? '');
         return {
+          dbId: s.sanbaemanId ?? null,
           search: '',
           userId: s.memberId,
           furo: parsed.furo,
@@ -1293,6 +1301,7 @@ export default function Write() {
                 setYakumanRows((prev) => [
                   ...prev,
                   {
+                    dbId: null,
                     search: '',
                     userId: null,
                     yakumanIds: [null],
@@ -1312,6 +1321,7 @@ export default function Write() {
                 setSanbaemanRows((prev) => [
                   ...prev,
                   {
+                    dbId: null,
                     search: '',
                     userId: null,
                     furo: false,
