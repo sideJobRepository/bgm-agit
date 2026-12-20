@@ -462,6 +462,7 @@ kml:
 - **점수 자동 계산**: 4자리 중 사용자가 직접 안 건드린 자리(`scoreEditTime[key]===0`)가 대상. 3자리 입력하면 나머지가 `refund - sum(others)`. 기본 대상은 NORTH. 4자리 다 입력하면 수동 모드, 칸을 비우면 timestamp가 0으로 리셋돼 다시 후보 복귀. `Number.isNaN` 체크로 `'-'` 단독 입력 시 NaN 발산 방지
 - **± 토글**(`SignButton`): input은 `type="text"` + `inputMode="numeric"` + `^-?\d*$` — `-` 단독 표시를 위해(type=number 불가). 빈 값에서 누르면 `-`, `0`에선 무시(`-0` 방지), 값 있으면 부호 토글
 - **"내 닉네임" 버튼**: 각 자리 + 역만 행마다 좌측 `<MeButton>`, 휴지통은 우측(오클릭 방지). 회원 목록에 본인이 없으면 alert
+- **역만 겹침**(대삼원 + 자일색 등): 역만 행의 "역만 겹침" 버튼으로 칸을 늘려 **한 건(사진 1장·비고 1개)** 으로 저장. DDL 없이 `BGM_AGIT_YAKUMAN_NAME` 에 `"대삼원,자일색"` 처럼 쉼표로 잇는다(서버 `Yakuman.normalizeName`, 프론트 `utils/yakuman.ts`). 역만 기록 표는 종류 칸마다 +1, **합계는 이름 수**(더블 역만 = 2). 표시는 `formatYakumanName`(`대삼원 + 자일색`). 역만 종류 이름에 쉼표를 넣지 말 것
 
 ### 랭킹 검색 (`RankType`)
 - `WEEKLY`(월요일~다음 월요일) / `MONTHLY`(1일~다음 달 1일) / `CUSTOM`(`startDateTime`/`endDateTime`, 둘 다 필수·end>start)

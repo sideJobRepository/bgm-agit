@@ -8,6 +8,7 @@ import ModalPortal from '@/app/modal/modalPortal';
 import api from '@/lib/axiosInstance';
 import { fetchFileViewUrls } from '@/services/yakumanFile.service';
 import { DetailRecordData, DirectionKey } from '@/store/record';
+import { formatYakumanName } from '@/utils/yakuman';
 
 type Props = {
   matchsId: number | null;
@@ -146,7 +147,7 @@ export default function MatchDetailModal({ matchsId, onClose }: Props) {
                     return (
                       <BonusRow key={`y-${y.yakumanId}`} $type="yakuman">
                         <span>
-                          {y.nickName} {y.yakumanName} 화료
+                          {y.nickName} {formatYakumanName(y.yakumanName)} 화료
                         </span>
                         {img && (
                           <ImageLink onClick={() => setPreviewImg(img)}>이미지 보기</ImageLink>

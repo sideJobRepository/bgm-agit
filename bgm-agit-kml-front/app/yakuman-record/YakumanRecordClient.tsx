@@ -27,6 +27,7 @@ import {
   useFetchSanbaemanList,
 } from '@/services/sanbaeman.service';
 import MatchDetailModal from '@/app/components/MatchDetailModal';
+import { formatYakumanName } from '@/utils/yakuman';
 
 export interface YakumanPageData {
   content: YakumanRow[];
@@ -298,7 +299,7 @@ export default function YakumanRecordClient({ initialData }: Props) {
         key: 'yakumanName',
         header: '역만이름',
         align: 'center',
-        render: (row) => row.yakumanName,
+        render: (row) => formatYakumanName(row.yakumanName),
       },
       {
         key: 'yakumanCont',

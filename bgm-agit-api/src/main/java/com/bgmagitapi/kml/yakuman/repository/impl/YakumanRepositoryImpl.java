@@ -106,29 +106,34 @@ public class YakumanRepositoryImpl implements YakumanQueryRepository {
     @Override
     public Page<YakumanGetResponse> getPivotYakuman(String nickName, Pageable pageable) {
         
-        NumberExpression<Long> countedYakuman = sumCase(yakuman.yakumanName.eq("헤아림 역만"));
-        NumberExpression<Long> suuankou       = sumCase(yakuman.yakumanName.eq("사암각"));
-        NumberExpression<Long> suukantsu      = sumCase(yakuman.yakumanName.eq("사깡즈"));
-        NumberExpression<Long> kokushiMusou   = sumCase(yakuman.yakumanName.eq("국사국쌍"));
-        NumberExpression<Long> daisangen      = sumCase(yakuman.yakumanName.eq("대삼원"));
-        NumberExpression<Long> tenhou         = sumCase(yakuman.yakumanName.eq("천화"));
-        NumberExpression<Long> chiihou        = sumCase(yakuman.yakumanName.eq("지화"));
-        NumberExpression<Long> chuurenPoutou  = sumCase(yakuman.yakumanName.eq("구련보등"));
-        NumberExpression<Long> ryuuiisou      = sumCase(yakuman.yakumanName.eq("녹일색"));
-        NumberExpression<Long> chinroutou     = sumCase(yakuman.yakumanName.eq("청노두"));
-        NumberExpression<Long> tsuuiisou      = sumCase(yakuman.yakumanName.eq("자일색"));
-        NumberExpression<Long> shousuushii    = sumCase(yakuman.yakumanName.eq("소사희"));
-        NumberExpression<Long> daisuushii     = sumCase(yakuman.yakumanName.eq("대사희"));
-        NumberExpression<Long> kokushi13Wait  = sumCase(yakuman.yakumanName.eq("국사무쌍 13면 대기"));
-        NumberExpression<Long> pureChuuren    = sumCase(yakuman.yakumanName.eq("순정 구련보등"));
-        NumberExpression<Long> suuankouTanki  = sumCase(yakuman.yakumanName.eq("사암각 단기"));
-        NumberExpression<Long> sharin         = sumCase(yakuman.yakumanName.eq("사리엔커"));
+        NumberExpression<Long> countedYakuman = countOf("헤아림 역만");
+        NumberExpression<Long> suuankou       = countOf("사암각");
+        NumberExpression<Long> suukantsu      = countOf("사깡즈");
+        NumberExpression<Long> kokushiMusou   = countOf("국사무쌍");
+        NumberExpression<Long> daisangen      = countOf("대삼원");
+        NumberExpression<Long> tenhou         = countOf("천화");
+        NumberExpression<Long> chiihou        = countOf("지화");
+        NumberExpression<Long> chuurenPoutou  = countOf("구련보등");
+        NumberExpression<Long> ryuuiisou      = countOf("녹일색");
+        NumberExpression<Long> chinroutou     = countOf("청노두");
+        NumberExpression<Long> tsuuiisou      = countOf("자일색");
+        NumberExpression<Long> shousuushii    = countOf("소사희");
+        NumberExpression<Long> daisuushii     = countOf("대사희");
+        NumberExpression<Long> kokushi13Wait  = countOf("국사무쌍 13면 대기");
+        NumberExpression<Long> pureChuuren    = countOf("순정 구련보등");
+        NumberExpression<Long> suuankouTanki  = countOf("사암각 단기");
+        NumberExpression<Long> sharin         = countOf("사리엔커");
+        
+        // 역만이 겹친 화료는 한 행에 "대삼원,자일색" 처럼 들어 있으므로 합계는 행 수가 아니라 이름 수다(더블 역만 = 2)
+        NumberExpression<Long> total = Expressions.numberTemplate(Long.class,
+                "SUM(CASE WHEN {0} IS NULL THEN 0 ELSE LENGTH({0}) - LENGTH(REPLACE({0}, ',', '')) + 1 END)",
+                yakuman.yakumanName);
         
         List<YakumanGetResponse> content = queryFactory
                 .select(new QYakumanGetResponse(
                         bgmAgitMember.bgmAgitMemberId,
                         bgmAgitMember.bgmAgitMemberNickname,
-                        yakuman.count(),
+                        total,
                         countedYakuman,
                         suukantsu,
                         suuankou,
@@ -156,7 +161,7 @@ public class YakumanRepositoryImpl implements YakumanQueryRepository {
                 )
                 .where(bgmAgitMember.socialType.eq(BgmAgitSocialType.MAHJONG), whereNickName(nickName))
                 .groupBy(bgmAgitMember.bgmAgitMemberId, bgmAgitMember.bgmAgitMemberNickname)
-                .orderBy(yakuman.count().desc())
+                .orderBy(total.desc())
                 .offset(pageable.getOffset())     // 핵심
                 .limit(pageable.getPageSize())    // 핵심
                 .fetch();
@@ -222,6 +227,16 @@ public class YakumanRepositoryImpl implements YakumanQueryRepository {
                 .fetch();
         
         return PageableExecutionUtils.getPage(content,pageable,countQuery::fetchOne);
+    }
+    
+    /** 그 역만 종류가 들어간 행 수 — 단독("대삼원")이든 겹친 화료("대삼원,자일색")든 1개로 센다. */
+    private NumberExpression<Long> countOf(String name) {
+        String sep = Yakuman.NAME_SEPARATOR;
+        BooleanExpression contains = yakuman.yakumanName.eq(name)
+                .or(yakuman.yakumanName.startsWith(name + sep))
+                .or(yakuman.yakumanName.endsWith(sep + name))
+                .or(yakuman.yakumanName.contains(sep + name + sep));
+        return sumCase(contains);
     }
     
     private NumberExpression<Long> sumCase(BooleanExpression cond) {
