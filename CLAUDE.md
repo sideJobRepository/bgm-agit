@@ -411,6 +411,7 @@ kml:
 - 템플릿 코드 상수 `util/AlimtalkTemplate.java` / 메시지 빌더 `util/AlimtalkUtils.java`(점수·전화번호 포맷터도 여기)
 - 발송 `service/BgmAgitBizTalkSandService(.Impl)` — `sendTalk(...)` 공통 + 이력 `BgmAgitBiztalkSendHistory`
 - 리스너 `event/BizTalkEventListener` — `@Async("bizTalkExecutor")` + `AFTER_COMMIT`. catch에서 1회 재시도(부분 실패 시 중복 발송 가능)
+- **발송 결과 조회(`BgmAgitBiztalkResultSyncScheduler`)는 운영만** — `biztalk.result-sync-enabled`(기본 false, `application-real.yml` 만 true, 2026-11-23). `getResultAll` 은 계정 결과 버퍼를 소비하는데 운영·스테이징이 같은 계정이라, 스테이징이 돌면 운영 결과를 가져가 버리고 운영 이력이 `PENDING` 으로 남았다. 로컬·스테이징에서 보낸 건은 `PENDING` 그대로(정상)
 
 ### 이벤트 종류
 `MemberJoinedEvent`(발행 주석처리) / `ReservationWaitingEvent`·`ReservationTalkEvent` / `InquiryEvent` / `LecturePostEvent`·`MyAcademyApprovalEvent`·`MyAcademyCancelEvent` / `ReviewPostEvents` / `MatchRecordRegisteredEvent`
@@ -461,6 +462,7 @@ kml:
 - **점수 자동 계산**: 4자리 중 사용자가 직접 안 건드린 자리(`scoreEditTime[key]===0`)가 대상. 3자리 입력하면 나머지가 `refund - sum(others)`. 기본 대상은 NORTH. 4자리 다 입력하면 수동 모드, 칸을 비우면 timestamp가 0으로 리셋돼 다시 후보 복귀. `Number.isNaN` 체크로 `'-'` 단독 입력 시 NaN 발산 방지
 - **± 토글**(`SignButton`): input은 `type="text"` + `inputMode="numeric"` + `^-?\d*$` — `-` 단독 표시를 위해(type=number 불가). 빈 값에서 누르면 `-`, `0`에선 무시(`-0` 방지), 값 있으면 부호 토글
 - **"내 닉네임" 버튼**: 각 자리 + 역만 행마다 좌측 `<MeButton>`, 휴지통은 우측(오클릭 방지). 회원 목록에 본인이 없으면 alert
+- **역만 겹침**(대삼원 + 자일색 등): 역만 행의 "역만 겹침" 버튼으로 칸을 늘려 **한 건(사진 1장·비고 1개)** 으로 저장. DDL 없이 `BGM_AGIT_YAKUMAN_NAME` 에 `"대삼원,자일색"` 처럼 쉼표로 잇는다(서버 `Yakuman.normalizeName`, 프론트 `utils/yakuman.ts`). 역만 기록 표는 종류 칸마다 +1, **합계는 이름 수**(더블 역만 = 2). 표시는 `formatYakumanName`(`대삼원 + 자일색`). 역만 종류 이름에 쉼표를 넣지 말 것
 
 ### 랭킹 검색 (`RankType`)
 - `WEEKLY`(월요일~다음 월요일) / `MONTHLY`(1일~다음 달 1일) / `CUSTOM`(`startDateTime`/`endDateTime`, 둘 다 필수·end>start)
@@ -599,7 +601,7 @@ kml:
 | 주기 | 클래스 | 하는 일 |
 |---|---|---|
 | 매분 | `kml/tournament/.../TournamentScheduler` | 종료시각 지난 대회 CLOSED 전환 |
-| 5분 | `BgmAgitBiztalkResultSyncScheduler` | 알림톡 발송 결과 동기화 |
+| 5분 | `BgmAgitBiztalkResultSyncScheduler` | 알림톡 발송 결과 동기화(운영만) |
 | 매시 정각 | `KmlSyncScheduler` | `kml_synk='N'` 회원 재조회·등록 |
 | 매시 30분 | `KmlMatchsRetryScheduler` | KML 기록 전송 실패분 재시도 |
 | 09:00 | `BgmAgitAdminReservationNotifyScheduler` | 관리자 당일 예약 알림톡 |

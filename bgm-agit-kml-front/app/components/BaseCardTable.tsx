@@ -14,6 +14,7 @@ import Modal from '@/app/modal/modal';
 import { HistBaseCardTable } from '@/app/components/HistBaseCardTable';
 import { useFetchHistWrite } from '@/services/record.service';
 import { useHistRecordStore } from '@/store/record';
+import { formatYakumanName } from '@/utils/yakuman';
 
 type RowType = {
   seat: string;
@@ -259,7 +260,7 @@ export function BaseCardTable({ data, page, onPageChange, onDeleteSuccess }: Bas
                   return (
                     <BonusRow key={`y-${idx}`} $type="yakuman">
                       <span>
-                        {y.nickname} {y.yakumanName} 화료
+                        {y.nickname} {formatYakumanName(y.yakumanName)} 화료
                       </span>
                       {img && <ImageLink onClick={() => setPreviewImg(img)}>이미지 보기</ImageLink>}
                     </BonusRow>

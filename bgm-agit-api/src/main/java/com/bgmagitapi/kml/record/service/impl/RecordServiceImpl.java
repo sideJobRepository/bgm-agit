@@ -324,7 +324,7 @@ public class RecordServiceImpl implements RecordService {
         List<RecordPostRequest.Yakumans> yakumans = request.getYakumans();
         for (RecordPostRequest.Yakumans yakuman : yakumans) {
             BgmAgitMember member = memberRepository.findById(yakuman.getMemberId()).orElseThrow(() -> new RuntimeException("존재 하지 않는 회원입니다."));
-            String yakumanName = yakuman.getYakumanName();
+            String yakumanName = Yakuman.normalizeName(yakuman.getYakumanName());
             Yakuman saveYakuman = Yakuman
                     .builder()
                     .member(member)
@@ -556,7 +556,7 @@ public class RecordServiceImpl implements RecordService {
                 yakuman = Yakuman.builder()
                         .matchs(matchs)
                         .member(member)
-                        .yakumanName(dto.getYakumanName())
+                        .yakumanName(Yakuman.normalizeName(dto.getYakumanName()))
                         .yakumanCont(dto.getYakumanCont())
                         .build();
                 

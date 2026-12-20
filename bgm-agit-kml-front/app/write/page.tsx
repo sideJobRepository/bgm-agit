@@ -26,6 +26,7 @@ import {
 } from '@/services/yakumanFile.service';
 import { uploadSanbaemanFile } from '@/services/sanbaemanFile.service';
 import api from '@/lib/axiosInstance';
+import { formatYakumanName, joinYakumanNames, splitYakumanName } from '@/utils/yakuman';
 
 const DIRECTIONS = [
   { key: 'EAST', label: '동', color: '#415B9C' },
@@ -51,7 +52,8 @@ type DirectionKey = (typeof DIRECTIONS)[number]['key'];
 type YakumanRow = {
   search: string;
   userId: number | null;
-  yakumanId: number | null;
+  // 한 화료에 겹친 역만들(대삼원 + 자일색 등). 첫 칸은 늘 있고, 빈 칸(null)은 저장 때 무시한다
+  yakumanIds: (number | null)[];
   // 현재 행에 연결된 BgmAgitFile id (업로드 직후 또는 기존 데이터 로드 시 채워짐)
   fileId: number | null;
   // detail 로드 시 받은 원본 fileId (변경 감지용)
@@ -425,15 +427,18 @@ export default function Write() {
       recordSeat: r.seat, // EAST | SOUTH | WEST | NORTH
     }));
 
-  const yakumans = yakumanRows
-    .filter((r) => r.userId && r.yakumanId)
-    .map((r) => {
-      const yakuman = yakumanData.find((y) => y.id === r.yakumanId);
-      return {
-        memberId: r.userId,
-        yakumanName: yakuman?.yakumanName,
-      };
-    });
+  /** 행에서 고른 역만들을 저장 형식("대삼원,자일색")으로 */
+  const yakumanNameOf = (row: YakumanRow) =>
+    joinYakumanNames(
+      row.yakumanIds.map((id) => yakumanData.find((y) => y.id === id)?.yakumanName)
+    );
+
+  const setYakumanIdAt = (rowIdx: number, slot: number, id: number | null) =>
+    setYakumanRows((prev) =>
+      prev.map((r, i) =>
+        i === rowIdx ? { ...r, yakumanIds: r.yakumanIds.map((v, j) => (j === slot ? id : v)) } : r
+      )
+    );
 
   useEffect(() => {
     fetchRecordUser();
@@ -570,9 +575,9 @@ export default function Write() {
     }
 
     const yakumansBody = yakumanRows
-      .filter((row) => row.userId && row.yakumanId)
+      .filter((row) => row.userId && yakumanNameOf(row))
       .map((row) => {
-        const yakuman = yakumanData.find((y) => y.id === row.yakumanId);
+        const yakumanName = yakumanNameOf(row);
         const files: { id: number; fileProcessStatus: 'CREATE' | 'DELETE' | 'NORMAL' }[] = [];
         // 기존 파일이 있었는데 새 파일로 교체된 경우 → 기존 DELETE
         if (row.originalFileId && row.fileId !== row.originalFileId) {
@@ -594,8 +599,8 @@ export default function Write() {
         return {
           ...(detailId && row.originalFileId ? {} : {}),
           memberId: row.userId,
-          yakumanName: yakuman?.yakumanName,
-          yakumanCont: memo || `${yakuman?.yakumanName} 역만`,
+          yakumanName,
+          yakumanCont: memo || `${formatYakumanName(yakumanName)} 역만`,
           files: { fileType: 'YAKUMAN', files },
         };
       });
@@ -714,7 +719,7 @@ export default function Write() {
           return false;
         }
 
-        if (!row.yakumanId) {
+        if (!row.yakumanIds[0]) {
           alertDialog(`역만 ${i + 1}번: 역만을 선택해주세요.`, 'error');
           return false;
         }
@@ -878,7 +883,12 @@ export default function Write() {
       const rows: YakumanRow[] = detailData.yakumans.map((y) => ({
         search: '',
         userId: y.memberId,
-        yakumanId: yakumanData.find((yk) => yk.yakumanName === y.yakumanName)?.id ?? null,
+        yakumanIds: (() => {
+          const ids = splitYakumanName(y.yakumanName).map(
+            (name) => yakumanData.find((yk) => yk.yakumanName === name)?.id ?? null
+          );
+          return ids.length > 0 ? ids : [null];
+        })(),
         fileId: y.fileId ?? null,
         originalFileId: y.fileId ?? null,
         uploadStatus: 'idle',
@@ -1285,7 +1295,7 @@ export default function Write() {
                   {
                     search: '',
                     userId: null,
-                    yakumanId: null,
+                    yakumanIds: [null],
                     fileId: null,
                     originalFileId: null,
                     uploadStatus: 'idle',
@@ -1394,31 +1404,64 @@ export default function Write() {
                     </select>
                   </Field>
 
-                  {/* 역만 */}
-                  <Field className="user">
-                    <label>역만</label>
-                    <select
-                      value={row.yakumanId ?? ''}
-                      onChange={(e) =>
+                  {/* 역만 — 겹친 역만(대삼원 + 자일색 등)은 칸을 더해 한 건으로 저장 */}
+                  {row.yakumanIds.map((selectedId, slot) => (
+                    <Field className="user" key={`yakuman-${idx}-${slot}`}>
+                      <label>
+                        {slot === 0 ? '역만' : `겹친 역만 ${slot + 1}`}
+                        {slot > 0 && (
+                          <StackRemove
+                            type="button"
+                            onClick={() =>
+                              setYakumanRows((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx
+                                    ? { ...r, yakumanIds: r.yakumanIds.filter((_, k) => k !== slot) }
+                                    : r
+                                )
+                              )
+                            }
+                          >
+                            빼기
+                          </StackRemove>
+                        )}
+                      </label>
+                      <select
+                        value={selectedId ?? ''}
+                        onChange={(e) =>
+                          setYakumanIdAt(idx, slot, e.target.value ? Number(e.target.value) : null)
+                        }
+                      >
+                        <option value="">선택</option>
+                        {[...yakumanData]
+                          .sort((a, b) => a.orders - b.orders)
+                          // 같은 화료의 다른 칸에서 이미 고른 역만은 빼고 보여준다
+                          .filter(
+                            (y) => y.id === selectedId || !row.yakumanIds.includes(y.id)
+                          )
+                          .map((y) => (
+                            <option key={y.id} value={y.id}>
+                              {y.yakumanName}
+                            </option>
+                          ))}
+                      </select>
+                    </Field>
+                  ))}
+                  {row.yakumanIds[0] && row.yakumanIds.length < yakumanData.length && (
+                    <StackAddButton
+                      type="button"
+                      onClick={() =>
                         setYakumanRows((prev) =>
                           prev.map((r, i) =>
-                            i === idx
-                              ? { ...r, yakumanId: e.target.value ? Number(e.target.value) : null }
-                              : r
+                            i === idx ? { ...r, yakumanIds: [...r.yakumanIds, null] } : r
                           )
                         )
                       }
                     >
-                      <option value="">선택</option>
-                      {[...yakumanData]
-                        .sort((a, b) => a.orders - b.orders)
-                        .map((y) => (
-                          <option key={y.id} value={y.id}>
-                            {y.yakumanName}
-                          </option>
-                        ))}
-                    </select>
-                  </Field>
+                      <Plus weight="bold" />
+                      역만 겹침
+                    </StackAddButton>
+                  )}
                 </FieldsWrapper>
               </WriteCroup>
               <ImageOverlay>
@@ -2225,6 +2268,45 @@ const MeButton = styled.button`
 
   &&:hover {
     opacity: 0.85;
+  }
+`;
+
+const StackAddButton = styled.button`
+  && {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    align-self: flex-end;
+    background-color: ${({ theme }) => theme.colors.whiteColor};
+    color: #4f7cac;
+    border: 1px dashed #4f7cac;
+    border-radius: 4px;
+    padding: 8px 12px;
+    font-size: ${({ theme }) => theme.desktop.sizes.xs};
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+
+    @media ${({ theme }) => theme.device.mobile} {
+      font-size: ${({ theme }) => theme.mobile.sizes.xs};
+    }
+  }
+
+  &&:hover {
+    opacity: 0.85;
+  }
+`;
+
+const StackRemove = styled.button`
+  && {
+    margin-left: 6px;
+    padding: 0 6px;
+    background: none;
+    border: none;
+    color: #c0392b;
+    font-size: 12px;
+    text-decoration: underline;
+    cursor: pointer;
   }
 `;
 
