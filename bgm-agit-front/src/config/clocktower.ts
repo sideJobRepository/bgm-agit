@@ -47,6 +47,12 @@ export const CT_TYPE_COLOR_DARK: Record<ClockTowerCharacterType, string> = {
  */
 export const CT_IMAGES_ENABLED = true;
 
+/**
+ * 사이트 전체 화면의 [내 캐릭터 확인] 알림 바 스위치. 로그인한 회원 모두가 30초마다 서버를 조회해서 껐다(사용자 결정 2026-12-23).
+ * 꺼도 내 캐릭터 화면(/clocktower-my)과 QR 은 그대로 쓸 수 있다.
+ */
+export const CT_SEAT_NOTICE_ENABLED: boolean = false;
+
 /** 플레이어가 맡는 캐릭터인지 (전설·로릭은 이야기꾼 규칙이라 좌석·기록 대상이 아니다) */
 export function isSeatableType(type?: ClockTowerCharacterType | null) {
   return !!type && type !== 'FABLED' && type !== 'LORIC';
